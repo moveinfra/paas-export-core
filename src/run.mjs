@@ -16,7 +16,7 @@ import { toTerraform, terraformHowTo } from './terraform.mjs';
 export const FORMAT = 'moveinfra.inventory/v1';
 
 /** Everything an export produces, as path -> content. */
-export async function exportFiles(adapter, projectId, { environment, showValues = false, terraform = true } = {}) {
+export async function exportFiles(adapter, projectId, { environment, showValues = false, terraform = true, extra = true } = {}) {
   const inv = await adapter.inventory(projectId, { environment, showValues });
   inv.format = FORMAT;
   inv.source = { platform: adapter.platform, title: adapter.title, tool: adapter.tool, toolVersion: adapter.version, ...(inv.source || {}) };
@@ -27,7 +27,7 @@ export async function exportFiles(adapter, projectId, { environment, showValues 
     Object.assign(files, toTerraform(tf, { showValues, header: `${adapter.title} project "${inv.project.name}", exported by ${adapter.tool} ${adapter.version} on ${inv.exportedAt.slice(0, 10)}.` }));
     inv.terraform = terraformHowTo(tf);
   }
-  if (adapter.extraFiles) Object.assign(files, adapter.extraFiles(inv, { showValues }));
+  if (extra && adapter.extraFiles) Object.assign(files, adapter.extraFiles(inv, { showValues }));
   const envs = inv.environments.map((e) => e.name);
   for (const e of envs) {
     const { compose, envExample } = toCompose(inv, e);
@@ -53,7 +53,7 @@ Usage:
 
 Auth: ${adapter.auth}
 
-Writes inventory.md, inventory.json, docker-compose.yml, .env.example${adapter.terraform ? ' and terraform/ (the ' + noun + ' as Terraform with import blocks)' : ''}.
+Writes inventory.md, inventory.json, docker-compose.yml, .env.example${adapter.terraform ? ', terraform/ (the ' + noun + ' as Terraform with import blocks)' : ''}${adapter.extraFilesHelp ? ', ' + adapter.extraFilesHelp : ''}.
 --show-values  put real secret values into the files. Off by default: names, references and plain
                settings (ports, modes, paths) are kept, everything else becomes ••••.`;
   const flag = (n) => argv.includes(n);
@@ -69,7 +69,7 @@ Writes inventory.md, inventory.json, docker-compose.yml, .env.example${adapter.t
       if (!ps.length) console.log(`No ${noun}s visible to this token.`);
       for (const p of ps) console.log(`${p.id}  ${p.name}${p.workspace ? `  (${p.workspace})` : ''}`);
     } else if (cmd === 'show') {
-      const { inv, files } = await exportFiles(adapter, projectId, { environment: opt('--env'), terraform: false });
+      const { inv, files } = await exportFiles(adapter, projectId, { environment: opt('--env'), terraform: false, extra: false });
       console.log(flag('--json') ? JSON.stringify(inv, null, 2) : files['inventory.md']);
     } else if (cmd === 'export') {
       const showValues = flag('--show-values');
@@ -104,16 +104,25 @@ export async function runMcp(adapter) {
   server.registerTool(`${p}_inventory`, {
     description: `Read one ${adapter.title} ${noun}: services, databases, volumes, domains, variable names, and how to move each part. Secret values are never returned. Read-only.`,
     inputSchema: { ...idArg, format: z.enum(['markdown', 'json']).default('markdown') },
-  }, async (a) => { const { inv, files } = await exportFiles(adapter, a.projectId, { environment: a.environment, terraform: false }); return text(a.format === 'json' ? inv : files['inventory.md']); });
+  }, async (a) => { const { inv, files } = await exportFiles(adapter, a.projectId, { environment: a.environment, terraform: false, extra: false }); return text(a.format === 'json' ? inv : files['inventory.md']); });
   server.registerTool(`${p}_compose`, {
     description: `Draft docker-compose.yml and .env.example that run the ${noun} elsewhere. A starting point for a move.`,
     inputSchema: idArg,
-  }, async (a) => { const { files } = await exportFiles(adapter, a.projectId, { environment: a.environment, terraform: false }); return text(Object.entries(files).filter(([k]) => /compose|\.env/.test(k)).map(([k, v]) => `${k}\n\n${v}`).join('\n\n')); });
+  }, async (a) => { const { files } = await exportFiles(adapter, a.projectId, { environment: a.environment, terraform: false, extra: false }); return text(Object.entries(files).filter(([k]) => /compose|\.env/.test(k)).map(([k, v]) => `${k}\n\n${v}`).join('\n\n')); });
   if (adapter.terraform) {
     server.registerTool(`${p}_terraform`, {
       description: `Write the ${adapter.title} ${noun} as Terraform (${adapter.title}'s own provider) with import blocks, so terraform plan can confirm it matches what runs. Secrets become sensitive variables without values.`,
       inputSchema: idArg,
     }, async (a) => { const { files } = await exportFiles(adapter, a.projectId, { environment: a.environment }); return text(Object.entries(files).filter(([k]) => k.startsWith('terraform/')).map(([k, v]) => `${k}\n\n${v}`).join('\n\n')); });
+  }
+  if (adapter.extraFiles) {
+    server.registerTool(`${p}_config_files`, {
+      description: adapter.extraFilesDescription || `Platform-native config files for the ${adapter.title} ${noun} (no secret values).`,
+      inputSchema: idArg,
+    }, async (a) => {
+      const inv = await adapter.inventory(a.projectId, { environment: a.environment, showValues: false });
+      return text(Object.entries(adapter.extraFiles(inv, { showValues: false })).map(([k, v]) => `${k}\n\n${v}`).join('\n\n'));
+    });
   }
   await server.connect(new StdioServerTransport());
 }
