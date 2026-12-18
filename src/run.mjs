@@ -65,8 +65,8 @@ Writes inventory.md, inventory.json, docker-compose.yml, .env.example${adapter.t
   const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--env', '--out'].includes(argv[i - 1])));
   const [cmd, projectId] = positional;
   try {
-    if (!cmd || flag('--help') || flag('-h')) console.log(HELP);
-    else if (flag('--version') || cmd === 'version') console.log(adapter.version);
+    if (flag('--version') || flag('-v') || cmd === 'version') console.log(adapter.version);
+    else if (!cmd || flag('--help') || flag('-h')) console.log(HELP);
     else if (cmd === 'mcp') await runMcp(adapter);
     else if (cmd === 'projects') {
       const ps = await adapter.listProjects();
