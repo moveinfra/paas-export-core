@@ -34,7 +34,7 @@ export function toMarkdown(inv) {
   const title = inv.source?.title || 'Platform';
   const L = [];
   const p = inv.project;
-  L.push(`# ${title} project: ${p.name}`, '');
+  L.push(`# ${title} ${inv.source?.noun || 'project'}: ${p.name}`, '');
   if (p.description) L.push(p.description, '');
   L.push(`Workspace: ${p.workspace || 'n/a'} · Exported ${inv.exportedAt.slice(0, 16).replace('T', ' ')} UTC · Variable values ${inv.valuesShown ? '**shown**' : 'hidden'}`, '');
   for (const env of inv.environments) {

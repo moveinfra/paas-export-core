@@ -6,6 +6,7 @@
 //   inventory(projectId, { environment, showValues }): Promise<Inventory>   (FORMAT.md)
 //   terraform?(inventory, { showValues }): TerraformDescription              (src/terraform.mjs)
 //   extraFiles?(inventory, { showValues }): Record<path, content>            (e.g. fly.toml)
+//   projectNoun?: 'app' | 'site' | ...,  composeEnvironments?: ['production']
 // }
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -19,7 +20,7 @@ export const FORMAT = 'moveinfra.inventory/v1';
 export async function exportFiles(adapter, projectId, { environment, showValues = false, terraform = true, extra = true } = {}) {
   const inv = await adapter.inventory(projectId, { environment, showValues });
   inv.format = FORMAT;
-  inv.source = { platform: adapter.platform, title: adapter.title, tool: adapter.tool, toolVersion: adapter.version, ...(inv.source || {}) };
+  inv.source = { platform: adapter.platform, title: adapter.title, noun: adapter.projectNoun || 'project', tool: adapter.tool, toolVersion: adapter.version, ...(inv.source || {}) };
   const files = {};
   let tf = null;
   if (terraform && adapter.terraform) {
@@ -28,7 +29,10 @@ export async function exportFiles(adapter, projectId, { environment, showValues 
     inv.terraform = terraformHowTo(tf);
   }
   if (extra && adapter.extraFiles) Object.assign(files, adapter.extraFiles(inv, { showValues }));
-  const envs = inv.environments.map((e) => e.name);
+  // adapter.composeEnvironments: names to draft compose for (e.g. ['production'] where preview/dev
+  // environments are copies of the same app). Default: every environment.
+  const wanted = adapter.composeEnvironments;
+  const envs = inv.environments.map((e) => e.name).filter((n) => !wanted || wanted.includes(n));
   for (const e of envs) {
     const { compose, envExample } = toCompose(inv, e);
     const suffix = envs.length > 1 ? `.${slug(e)}` : '';
