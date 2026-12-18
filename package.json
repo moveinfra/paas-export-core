@@ -1,0 +1,43 @@
+{
+  "name": "paas-export-core",
+  "version": "0.1.0",
+  "description": "Shared core of the MoveInfra exporters (railway-export, heroku-export, render-export...): one inventory format, Markdown report, docker-compose draft, Terraform writer with import blocks, CLI and MCP scaffolding.",
+  "main": "index.mjs",
+  "scripts": {
+    "test": "node test/core.test.mjs"
+  },
+  "keywords": [
+    "paas",
+    "migration",
+    "terraform",
+    "docker-compose",
+    "inventory",
+    "mcp"
+  ],
+  "author": "MoveInfra (https://moveinfra.eu)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "src/",
+    "FORMAT.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://github.com/moveinfra/paas-export-core#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moveinfra/paas-export-core.git"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
