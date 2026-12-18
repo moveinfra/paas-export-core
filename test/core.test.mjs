@@ -57,4 +57,12 @@ assert.match(out.files['inventory.md'], /PostgreSQL database \(managed by Demo\)
 assert.match(out.files['inventory.md'], /terraform init && terraform plan/);
 assert.match(out.files['docker-compose.yml'], /DATABASE_URL: postgresql:\/\/u:\$\{POSTGRES_PASSWORD\}@db:5432\/app/);
 assert.equal(JSON.parse(out.files['inventory.json']).format, 'moveinfra.inventory/v1');
+assert.match(out.files['docker-compose.yml'], /POSTGRES_PASSWORD: \$\{POSTGRES_PASSWORD\}/);
+assert.match(out.files['docker-compose.yml'], /db-data:\/var\/lib\/postgresql\/data/);
+assert.ok(!/db:\n(.*\n)*?\s+DATABASE_URL/.test(out.files['docker-compose.yml'].split('  web:')[0] + ''), 'db container got client URL');
+assert.match(out.files['inventory.md'], /managed by Demo/);
+// jsonencode
+const { jsonencode } = await import('../index.mjs');
+const j = toTerraform({ provider: { name: 'x', source: 'x/x' }, resources: [{ type: 'x_settings', name: 's', body: { api: jsonencode({ db_schema: 'public', max_rows: 1000 }) } }] });
+assert.match(j['terraform/main.tf'], /api = jsonencode\(\{/);
 console.log('core: all checks passed');

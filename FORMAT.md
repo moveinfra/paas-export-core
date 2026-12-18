@@ -48,8 +48,14 @@ Every exporter (railway-export, heroku-export, render-export, fly-export, digita
 
 ## Kinds
 
-`postgres`, `mysql`, `mariadb`, `redis`, `mongodb`, `minio`, `clickhouse` (databases and storage),
-`app-from-repo`, `app-from-image`, `app-local-upload`, `cron`, `static-site`, `function`, `auth`, `object-storage`, `other`.
+`postgres`, `mysql`, `mariadb`, `redis`, `valkey`, `mongodb`, `minio`, `clickhouse` (databases and storage),
+`app-from-repo`, `app-from-image`, `app-local-upload`, `cron`, `job` (one-off, e.g. pre-deploy), `static-site`, `function`, `auth`, `object-storage`, `other`.
+
+`run.oneOff: true` marks any service that runs to completion instead of staying up.
+
+## Platform-specific data
+
+An exporter may add one top-level key named after its platform (`"heroku": {...}`) with raw details its Terraform needs. Readers of the format ignore unknown keys. `composeNotes` (array of strings) become comment lines at the top of the compose draft.
 
 ## References
 

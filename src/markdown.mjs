@@ -3,8 +3,8 @@ import { HIDDEN } from './mask.mjs';
 // Markdown inventory: what runs where, and one line per service on how to move it.
 
 const KIND_TEXT = {
-  postgres: 'PostgreSQL database', mysql: 'MySQL database', mariadb: 'MariaDB database', redis: 'Redis', mongodb: 'MongoDB',
-  minio: 'MinIO object storage', clickhouse: 'ClickHouse', cron: 'Cron job', 'app-from-repo': 'App built from Git',
+  postgres: 'PostgreSQL database', valkey: 'Valkey', mysql: 'MySQL database', mariadb: 'MariaDB database', redis: 'Redis', mongodb: 'MongoDB',
+  minio: 'MinIO object storage', clickhouse: 'ClickHouse', cron: 'Cron job', job: 'One-off job', 'app-from-repo': 'App built from Git',
   'app-from-image': 'App from a Docker image', 'app-local-upload': 'App deployed from a local folder (not in Git)', 'static-site': 'Static site', function: 'Serverless function', auth: 'Auth service', 'object-storage': 'Object storage', other: 'Other',
 };
 const MOVE_HINT = {
@@ -12,11 +12,13 @@ const MOVE_HINT = {
   mysql: 'Managed MySQL, or the image on a VM. Copy with `mysqldump --single-transaction`.',
   mariadb: 'Managed MariaDB/MySQL or the image. Copy with `mariadb-dump`.',
   redis: 'Managed Redis/Valkey or the image. Copy the RDB file, or start empty if it is only a cache.',
+  valkey: 'Managed Valkey/Redis or the image. Copy the RDB file, or start empty if it is only a cache.',
+  job: 'A one-off container run: `docker compose run --rm`, a Kubernetes Job, or a deploy step.',
   mongodb: 'The image on a VM, or a managed MongoDB. Copy with `mongodump` / `mongorestore`.',
   minio: 'S3-compatible object storage at the new host. Copy with `rclone sync`.',
   clickhouse: 'The image on a VM. Copy with `BACKUP ... TO` or `clickhouse-backup`.',
   cron: 'A scheduled container: Kubernetes CronJob, systemd timer, or cron on the host.',
-  'app-from-repo': 'Build the same repo into an image (Railpack/Nixpacks output, or add a Dockerfile) and run it as a container.',
+  'app-from-repo': 'Build the same repo into a container image (its Dockerfile, or Cloud Native Buildpacks with `pack build`) and run it as a container.',
   'app-from-image': 'Run the same image.',
   'app-local-upload': 'Code lives on someone\'s machine, not in Git. Find it before the move.',
   'static-site': 'Build it the same way and serve the output from any static host, object storage with a CDN, or nginx.',
@@ -42,9 +44,9 @@ export function toMarkdown(inv) {
     L.push(`${s.length} service${s.length === 1 ? '' : 's'}, ${s.filter((x) => x.volumes.length).length} with volumes, ${env.buckets.length} bucket${env.buckets.length === 1 ? '' : 's'}, about ${diskMB >= 1024 ? (diskMB / 1024).toFixed(1) + ' GB' : diskMB + ' MB'} of data to copy.`, '');
     L.push('| Service | What it is | Source | Status | Public address | Data |', '|---|---|---|---|---|---|');
     for (const x of s) {
-      const src = x.source.repo ? `${x.source.repo}${x.source.rootDirectory ? '/' + x.source.rootDirectory : ''}` : x.source.image || 'local upload';
+      const src = x.source.repo ? `${x.source.repo}${x.source.rootDirectory ? '/' + x.source.rootDirectory : ''}` : x.source.image || (x.managed ? `managed by ${title}` : 'local upload');
       const addr = [...x.domains.custom.map((d) => d.domain), ...(x.domains.platform || []).map((d) => d.domain), ...x.domains.tcp.map((t) => t.host + ' (TCP)')].join('<br>') || 'private only';
-      const data = x.volumes.map((v) => `${v.mountPath}: ${v.usedMB} of ${v.sizeMB} MB`).join('<br>') || '-';
+      const data = x.volumes.map((v) => `${v.mountPath || 'disk'}: ${v.usedMB != null ? `${v.usedMB} of ` : ''}${v.sizeMB != null ? `${v.sizeMB} MB` : 'size unknown'}`).join('<br>') || '-';
       L.push(`| ${esc(x.name)} | ${KIND_TEXT[x.kind] || x.kind}${x.managed ? ` (managed by ${title})` : ''}${x.plan ? `, ${esc(x.plan)}` : ''} | ${esc(src)} | ${x.status} | ${esc(addr)} | ${esc(data)} |`);
     }
     L.push('');

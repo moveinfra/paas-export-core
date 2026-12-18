@@ -12,11 +12,14 @@
 const REF = Symbol('ref');
 const BLOCK = Symbol('block');
 const SECRET = Symbol('secret');
+const JSONENC = Symbol('jsonencode');
 
 /** Unquoted expression, e.g. ref('heroku_app.web.id'). */
 export const ref = (expr) => ({ [REF]: expr });
 /** Nested block (`name { ... }`). An array of block() values becomes repeated blocks. */
 export const block = (body) => ({ [BLOCK]: body });
+/** jsonencode({...}) for attributes that take a JSON string (e.g. supabase_settings). */
+export const jsonencode = (obj) => ({ [JSONENC]: obj });
 /** A secret value: written as var.<name> (sensitive variable), the real value only in terraform.tfvars. */
 export const secret = (name, value) => ({ [SECRET]: { name, value } });
 
@@ -40,6 +43,7 @@ function value(v, depth, secrets) {
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
   if (v[REF]) return v[REF];
   if (v[SECRET]) { secrets.set(v[SECRET].name, v[SECRET].value); return `var.${v[SECRET].name}`; }
+  if (v[JSONENC]) return `jsonencode(${value(v[JSONENC], depth, secrets)})`;
   if (Array.isArray(v)) {
     if (!v.length) return '[]';
     const items = v.map((x) => value(x, depth + 1, secrets));

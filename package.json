@@ -1,6 +1,6 @@
 {
   "name": "paas-export-core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Shared core of the MoveInfra exporters (railway-export, heroku-export, render-export...): one inventory format, Markdown report, docker-compose draft, Terraform writer with import blocks, CLI and MCP scaffolding.",
   "main": "index.mjs",
   "scripts": {

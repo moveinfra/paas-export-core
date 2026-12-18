@@ -10,12 +10,27 @@ const KINDS_LIST = [
   { re: /postgres|postgis|timescale|pgvector/i, kind: 'postgres', image: 'postgres', port: 5432, data: '/var/lib/postgresql/data' },
   { re: /mysql/i, kind: 'mysql', image: 'mysql', port: 3306, data: '/var/lib/mysql' },
   { re: /mariadb/i, kind: 'mariadb', image: 'mariadb', port: 3306, data: '/var/lib/mysql' },
-  { re: /redis|valkey/i, kind: 'redis', image: 'redis', port: 6379, data: '/data' },
+  { re: /valkey/i, kind: 'valkey', image: 'valkey/valkey', port: 6379, data: '/data' },
+  { re: /redis/i, kind: 'redis', image: 'redis', port: 6379, data: '/data' },
   { re: /mongo/i, kind: 'mongodb', image: 'mongo', port: 27017, data: '/data/db' },
   { re: /minio/i, kind: 'minio', image: 'minio/minio', port: 9000, data: '/data' },
   { re: /clickhouse/i, kind: 'clickhouse', image: 'clickhouse/clickhouse-server', port: 8123, data: '/var/lib/clickhouse' },
 ];
 export const KINDS = [...KINDS_LIST];
+
+// What a database container needs to start: data path and the env vars its official image reads.
+// Values point at .env entries, so passwords are never written into compose files.
+const CONTAINER_ENV = {
+  postgres: { POSTGRES_USER: '${POSTGRES_USER:-postgres}', POSTGRES_PASSWORD: '${POSTGRES_PASSWORD}', POSTGRES_DB: '${POSTGRES_DB:-app}' },
+  mysql: { MYSQL_ROOT_PASSWORD: '${MYSQL_ROOT_PASSWORD}', MYSQL_DATABASE: '${MYSQL_DATABASE:-app}' },
+  mariadb: { MARIADB_ROOT_PASSWORD: '${MARIADB_ROOT_PASSWORD}', MARIADB_DATABASE: '${MARIADB_DATABASE:-app}' },
+  mongodb: { MONGO_INITDB_ROOT_USERNAME: '${MONGO_INITDB_ROOT_USERNAME:-root}', MONGO_INITDB_ROOT_PASSWORD: '${MONGO_INITDB_ROOT_PASSWORD}' },
+  minio: { MINIO_ROOT_USER: '${MINIO_ROOT_USER}', MINIO_ROOT_PASSWORD: '${MINIO_ROOT_PASSWORD}' },
+};
+export function kindInfo(kind) {
+  const k = KINDS_LIST.find((x) => x.kind === kind);
+  return k ? { ...k, env: CONTAINER_ENV[kind] || {} } : null;
+}
 // Classify a service from its image, schedule and source. Adapters for platforms with managed
 // databases (Heroku add-ons, Render Postgres) set kind themselves and use DB_IMAGE for the compose image.
 export function classify({ image, cronSchedule, repo } = {}) {
